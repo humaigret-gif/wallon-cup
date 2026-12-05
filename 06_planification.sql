@@ -9,8 +9,8 @@ select cron.schedule(
   'rappels-pronos',
   '*/5 * * * *',
   $$ select net.http_post(
-       url := '<URL_DU_PROJET>/functions/v1/send-reminders',
-       headers := jsonb_build_object('Content-Type','application/json','x-cron-secret','<CRON_SECRET>'),
+       url := 'https://ycsbtdeyuskdlgxftyru.supabase.co/functions/v1/send-reminders',
+       headers := jsonb_build_object('Content-Type','application/json','x-cron-secret','sb_publishable_X0Droc8khbwzV3TeE117bQ_C-724wuQ'),
        body := '{}'::jsonb
      ); $$
 );
