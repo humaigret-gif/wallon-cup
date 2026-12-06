@@ -35,6 +35,22 @@ function instaBanner(bottom){
  if(!INSTA_NAME||INSTA_NAME==='TON_COMPTE')return '';
  return `<a href="https://www.instagram.com/${INSTA_NAME}/" target="_blank" rel="noopener noreferrer" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin:${bottom?'16px 0 0':'0 0 16px'};padding:16px 18px;border-radius:18px;text-decoration:none;color:#fff;background:linear-gradient(135deg,#f58529,#dd2a7b 45%,#8134af 75%,#515bd4);box-shadow:0 6px 18px rgba(221,42,123,.35)"><span><small style="display:block;font-size:.7rem;opacity:.8;margin-bottom:5px">Contenu sponsorisé</small><b style="display:block;font-size:1.15rem">📸 Vis le tournoi en direct sur Instagram !</b><span style="display:block;opacity:.95;margin-top:5px">Photos, vidéos et résumés des matchs : @${INSTA_NAME}</span></span><b style="background:#fff;color:#dd2a7b;padding:9px 16px;border-radius:999px;white-space:nowrap">Suivre le compte →</b></a>`;
 }
+// ===== Pop-up de visibilité : MJwork3D (affichée à chaque entrée dans l'onglet Pronostics) =====
+const MJ_URL='https://linktr.ee/MJwork3D';
+let showMjPopup=false;
+function mjPopup(){
+ if($('#mj-popup'))return;
+ const o=document.createElement('div');
+ o.id='mj-popup';
+ o.style.cssText='position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.6)';
+ o.innerHTML=`<div role="dialog" aria-modal="true" style="position:relative;max-width:380px;width:100%;padding:28px 22px 22px;border-radius:20px;background:#fff;color:#111;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.4)"><button id="mj-close" aria-label="Fermer" style="position:absolute;top:8px;right:12px;border:0;background:transparent;font-size:1.8rem;line-height:1;cursor:pointer;color:#555">&times;</button><small style="display:block;font-size:.7rem;opacity:.6;margin-bottom:8px">Partenaire</small><b style="display:block;font-size:1.25rem;margin-bottom:8px">🧊 MJwork3D</b><p style="margin:0 0 16px">Découvre le travail de MJwork3D : modélisation et impression 3D !</p><a href="${MJ_URL}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:11px 20px;border-radius:999px;background:#111;color:#fff;text-decoration:none;font-weight:700">Voir le site →</a></div>`;
+ const close=()=>{o.remove();document.removeEventListener('keydown',onKey)};
+ const onKey=e=>{if(e.key==='Escape')close()};
+ o.addEventListener('click',e=>{if(e.target===o)close()});
+ document.addEventListener('keydown',onKey);
+ document.body.appendChild(o);
+ $('#mj-close').onclick=close;
+}
 let session=null, profile=null, page='home', gender='M', pollRefreshTimer=null, eggFor=null;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -42,7 +58,7 @@ const fmtDate=s=>new Date(s+'T12:00:00').toLocaleDateString('fr-FR');
 function shell(){ $('#app').innerHTML=`
 <header><div class="top"><b>⚽ WALLON CUP <small>TOURNOI INTERCLASSES</small></b><span id="who">Invité</span></div><div class="hero"><small>LE TOURNOI SE JOUE AUSSI DANS LES PRONOS</small><h1>MON PRONO<br>DE LA WALLON CUP</h1><p>Pronostique les matchs, cumule des WC et grimpe au classement.</p><p>An original idea from Les Pains De La Prépa.</p></div></header>
 <main><nav>${[['home','Accueil'],['pronostics','Pronostics'],['classement','Classement'],['poules','Les poules'],['admin','Administration']].map(([id,t])=>`<button data-page="${id}">${t}</button>`).join('')}</nav><div id="view"></div></main><footer>Les WC sont des points virtuels sans valeur monétaire : ils ne peuvent être ni achetés, ni vendus, ni misés.C'est pas Winamax ici. <br>Merci au CONSTANTINA pour leur confiance. <br><br>Ce site a été 100% crée par un gars qui a 4 de moyenne en info btw.</footer>`;
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{page=b.dataset.page;render()});
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{if(b.dataset.page==='pronostics'&&page!=='pronostics')showMjPopup=true;page=b.dataset.page;render()});
 }
 let profileError=null;
 async function getProfile(){if(!session)return null;const {data,error}=await supabase.from('profiles').select('*').eq('id',session.user.id).maybeSingle();profileError=error?(error.message+' ['+(error.code||'?')+']'):null;return data;}
@@ -75,6 +91,7 @@ async function render(){
   if(session){const {data:pk=[]}=await supabase.from('predictions').select('match_id,home_score,away_score').eq('user_id',session.user.id);pk.forEach(x=>mine[x.match_id]=x);}
   v.innerHTML=`<section class="card"><h2>Mes pronostics</h2><div class="notice"><b>Barème :</b> score exact +100 WC ; bon écart de buts +50 WC ; bon résultat +25 WC. Les récompenses ne se cumulent pas. Aucun WC n'est misé.</div>${data.map(m=>`<div class="match"><div><b>${esc(m.home_team)} – ${esc(m.away_team)}</b><small>${fmtDate(m.match_date)} · ${m.match_time}</small>${mine[m.id]?`<small style="color:#0a7a3d;font-weight:700">✅ Ton prono : ${mine[m.id].home_score} – ${mine[m.id].away_score}</small>`:''}</div><div class="scores"><input type="number" min="0" id="h${m.id}" placeholder="–" value="${mine[m.id]?mine[m.id].home_score:''}"><b>:</b><input type="number" min="0" id="a${m.id}" placeholder="–" value="${mine[m.id]?mine[m.id].away_score:''}"><button class="primary small" data-pick="${m.id}">${mine[m.id]?'Modifier':'Valider'}</button></div></div>`).join('')||'<p class="muted">Aucun match ouvert aux pronostics.</p>'}</section>${instaBanner(true)}`;
   v.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>savePick(b.dataset.pick));
+  if(showMjPopup){showMjPopup=false;mjPopup();}
  } else if(page==='classement'){
   let {data=[]}=await supabase.from('profiles').select('pseudo,team,wc').order('wc',{ascending:false});
   v.innerHTML=`<section class="card"><h2>🏆 Classement général</h2><div class="scroll"><table><tr><th>Rang</th><th>Pseudo</th><th>Équipe</th><th>WC</th></tr>${data.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.pseudo)}</td><td>${esc(x.team)}</td><td><b>${x.wc}</b></td></tr>`).join('')}</table></div></section>${instaBanner(true)}`;
@@ -125,10 +142,10 @@ async function initPushCard(){
   msg.textContent=isIOS()&&!isStandalone()?'Sur iPhone : touche Partager, puis « Sur l’écran d’accueil ». Ouvre ensuite le site depuis cette icône et reviens ici pour activer les rappels.':'Ton navigateur ne gère pas les notifications.';
   return;
  }
- if(!session){msg.textContent='Connecte-toi pour activer les rappels de pronos.';return;}
+ if(!session){msg.textContent='Connecte-toi pour activer les rappels de pronos narvalo.';return;}
  const sub=await currentSub();
  const on=!!sub&&Notification.permission==='granted';
- msg.textContent=on?'Rappels activés ✅ Tu seras prévenu 1 h avant un match que tu n’as pas pronostiqué.':'Reçois une notification 1 h avant chaque match que tu n’as pas encore pronostiqué.';
+ msg.textContent=on?'Rappels activés ✅ Tu seras prévenu 1 h avant un match que tu n’as pas pronostiqué.':'Reçois une notification 1 h avant chaque match que tu n’as pas encore pronostiqué et passe devant tous le monde.';
  btn.textContent=on?'Désactiver les rappels':'Activer les rappels';
  btn.style.display='';
  btn.onclick=on?disablePush:enablePush;
